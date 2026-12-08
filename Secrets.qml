@@ -6,8 +6,8 @@ import qs.Ui
 
 // Omarchy Secrets: a safe indicator (your Bitwarden vault, open and shared)
 // that behaves like Omarchy's own (Stay Awake):
-// shown while secrets are on, hidden while off until the bar's center section
-// is hovered, then dimmed and clickable. It pulses while Bitwarden waits for
+// shown while secrets are on, hidden while off until the indicators are
+// hovered, then dimmed and clickable. It pulses while Bitwarden waits for
 // the password. All logic lives in the `secrets` command, so the bar and the
 // terminal always agree.
 BarWidget {
@@ -21,32 +21,30 @@ BarWidget {
   property bool unlocked: false
   property bool busy: false
   property string pendingAction: ""
-  readonly property bool shown: enabled || busy || revealHost.revealInactiveIndicators
+  // The omarchy.indicators widget on this bar, which reveals its hidden
+  // toggles on hover. Joining it as their host makes the safe one of them.
+  property var indicatorsHost: null
+  readonly property bool shown: enabled || busy || (!!indicatorsHost && indicatorsHost.revealInactiveIndicators === true)
 
-  // Plugins can't reach omarchy.indicators, so mirror its reveal rule: the
-  // bar's center-section hover, held while the pointer is on this indicator.
-  QtObject {
-    id: revealHost
-
-    property bool itemHovered: false
-    readonly property bool revealInactiveIndicators: itemHovered
-      || (root.bar && root.bar.centerSectionRevealHeld === true && root.bar.centerHoverRevealSuppressed !== true)
-
-    function setIndicatorItemHovered(hovered) {
-      if (hovered) {
-        hideTimer.stop()
-        itemHovered = true
-      } else {
-        hideTimer.restart()
-      }
+  // The bar's plugin API doesn't hand out other widgets, so find it in this
+  // bar window's scene.
+  function findIndicators(item, depth) {
+    if (!item || depth > 40) return null
+    if (item !== root && item.moduleName === "omarchy.indicators" && "revealInactiveIndicators" in item) return item
+    var kids = item.children || []
+    for (var i = 0; i < kids.length; i++) {
+      var found = findIndicators(kids[i], depth + 1)
+      if (found) return found
     }
+    return null
   }
 
-  Timer {
-    id: hideTimer
-    interval: 120
-    onTriggered: revealHost.itemHovered = false
+  function attachIndicators() {
+    if (indicatorsHost && indicatorsHost.moduleName === "omarchy.indicators") return
+    indicatorsHost = root.Window.contentItem ? findIndicators(root.Window.contentItem, 0) : null
   }
+
+  Component.onCompleted: Qt.callLater(attachIndicators)
 
   implicitWidth: shown ? indicator.implicitWidth : 0
   implicitHeight: indicator.implicitHeight
@@ -102,14 +100,17 @@ BarWidget {
     running: true
     repeat: true
     triggeredOnStart: true
-    onTriggered: root.refresh()
+    onTriggered: {
+      root.attachIndicators()
+      root.refresh()
+    }
   }
 
   BarIndicator {
     id: indicator
     anchors.verticalCenter: parent.verticalCenter
     bar: root.bar
-    indicatorHost: revealHost
+    indicatorHost: root.indicatorsHost
     maintainIndicatorReveal: true
     active: root.enabled || root.pendingAction === "on"
     activeText: "󱉼"

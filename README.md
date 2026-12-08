@@ -10,7 +10,7 @@ Under the hood it is [rbw](https://github.com/doy/rbw) (an unofficial Bitwarden 
 
 | State | Bar | Terminals |
 | --- | --- | --- |
-| Off (every login) | hidden, like Omarchy's inactive indicators; hover the bar's center to reveal it dimmed | no secrets |
+| Off (every login) | hidden, like Omarchy's inactive indicators; hover the indicators to reveal it dimmed | no secrets |
 | Unlocking | the indicator pulses; Omarchy's password card opens on the focused monitor | |
 | On | the indicator is shown | open and new terminals load the secrets at their next prompt |
 | Off again | hidden | open terminals unset them at their next prompt; running programs keep what they already have |
